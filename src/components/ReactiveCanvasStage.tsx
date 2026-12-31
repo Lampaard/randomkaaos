@@ -57,6 +57,7 @@ import {
   stepRigidBodySimulation,
   stepVoronoiSimulation,
 } from '../visuals/physicsEngines';
+import { ThreeStageCanvas } from './ThreeStageCanvas';
 
 export interface VisualPulseEvent {
   id: number;
@@ -149,6 +150,7 @@ export function ReactiveCanvasStage({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [controlsIdle, setControlsIdle] = useState(false);
   const idleTimerRef = useRef<number | null>(null);
+  const isThreeMode = visualMode.startsWith('three-');
 
   const stateRef = useRef({
     visualMode,
@@ -224,6 +226,7 @@ export function ReactiveCanvasStage({
 
   // Spawn strictly note-locked lightning bolt + thermal burst on every pad/key/MIDI hit
   useEffect(() => {
+    if (isThreeMode) return;
     if (!pulseEvent || pulseEvent.id === lastPulseIdRef.current) return;
     lastPulseIdRef.current = pulseEvent.id;
     const strength = Math.max(0.4, Math.min(1.6, pulseEvent.strength));
@@ -326,9 +329,10 @@ export function ReactiveCanvasStage({
         strikeColor
       );
     }
-  }, [pulseEvent]);
+  }, [pulseEvent, isThreeMode]);
 
   useEffect(() => {
+    if (isThreeMode) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     // Opaque context disables alpha compositing overhead on GPU
@@ -1470,7 +1474,7 @@ export function ReactiveCanvasStage({
       if (rafId !== 0) window.cancelAnimationFrame(rafId);
       ro.disconnect();
     };
-  }, [compact, fullscreen]);
+  }, [compact, fullscreen, isThreeMode]);
 
   const emotion = getEmotionState(params.chaos, valence);
   const showOverlay = !hudHidden && !(fullscreen && controlsIdle);
@@ -1499,12 +1503,28 @@ export function ReactiveCanvasStage({
             } ${compact ? 'h-[180px]' : 'h-[196px] md:h-[222px]'}`
       }
     >
-      <canvas
-        ref={canvasRef}
-        data-testid="reactive-canvas"
-        aria-label={`Live audio-reactive visual in ${visualMode} mode, ${realm} skin, note ${midiToNoteName(lastNote)} at ${liveHz.toFixed(1)} Hz`}
-        className="block h-full w-full"
-      />
+      {isThreeMode ? (
+        <ThreeStageCanvas
+          visualMode={visualMode}
+          realm={realm}
+          params={params}
+          activeNotes={activeNotes}
+          lastNote={lastNote}
+          tuning={tuning}
+          joyX={joyX}
+          joyY={joyY}
+          pulseEvent={pulseEvent}
+          quality={quality}
+          fullscreen={fullscreen}
+        />
+      ) : (
+        <canvas
+          ref={canvasRef}
+          data-testid="reactive-canvas"
+          aria-label={`Live audio-reactive visual in ${visualMode} mode, ${realm} skin, note ${midiToNoteName(lastNote)} at ${liveHz.toFixed(1)} Hz`}
+          className="block h-full w-full"
+        />
+      )}
 
       {/* Minimal corner readouts & live controls (auto-fade in fullscreen) */}
       <div
@@ -1536,7 +1556,7 @@ export function ReactiveCanvasStage({
             <button
               type="button"
               onClick={onCycleQuality}
-              title="Toggle GPU/CPU quality profile (Auto / Low CPU / High)"
+              title="Toggle GPU/CPU quality profile (Auto / Low / Medium / High / Ultra)"
               className="inline-flex items-center gap-1 rounded-md border border-white/15 bg-black/55 px-2.5 py-1.5 text-[11px] font-medium text-[#E2E8F0] hover:bg-black/75 whitespace-nowrap"
             >
               <Cpu className="h-3 w-3" aria-hidden="true" />
@@ -1647,10 +1667,14 @@ export function ReactiveCanvasStage({
         <div className="pointer-events-none absolute inset-x-4 bottom-2.5 flex items-center justify-between font-mono text-[11px] tabular-nums text-[#94A3B8]">
           <span>
             {midiToNoteName(lastNote)} · {liveHz.toFixed(1)} Hz · {liveChakra.mantra} ·{' '}
-            {activeTierBudget.label} ({activeTierBudget.galaxyCount}★ / {activeTierBudget.rigidBodies}b)
+            {isThreeMode
+              ? `Three.js · ${activeTierBudget.label} (${activeTierBudget.threePoints}★ GPU)`
+              : `${activeTierBudget.label} (${activeTierBudget.galaxyCount}★ / ${activeTierBudget.rigidBodies}b)`}
           </span>
           <span className="hidden sm:inline">
-            {audioEnabled ? 'Audio Live' : 'Tap any pad or key'} · Shift+F for Full Stage
+            {isThreeMode
+              ? 'Drag to orbit · Dbl-click reset · Shift+F Full Stage'
+              : `${audioEnabled ? 'Audio Live' : 'Tap any pad or key'} · Shift+F for Full Stage`}
           </span>
         </div>
       )}

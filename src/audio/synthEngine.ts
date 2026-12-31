@@ -16,6 +16,11 @@ import {
   midiToFreqWithTuning,
 } from './chakraBank';
 import { detectLowEndHardware } from '../visuals/stageEngine';
+import {
+  buildSaturationCurve,
+  generateNormalizedImpulseChannel,
+  generateSmoothNoise,
+} from './dspCurves';
 
 export type AnySoundProfileId = SoundProfileId | AnyPureProfileId;
 
@@ -64,6 +69,7 @@ class FerrolineSynthEngine {
   private pureFilter: BiquadFilterNode | null = null;
   private pureReverbSend: GainNode | null = null;
   private pureDelaySend: GainNode | null = null;
+  private dcBlocker: BiquadFilterNode | null = null;
   private droneNoiseSrc: AudioBufferSourceNode | null = null;
   private droneReady = false;
   private wavefoldCache = new Map<number, Float32Array<ArrayBuffer>>();
@@ -267,7 +273,7 @@ class FerrolineSynthEngine {
   private initGraph(): void {
     const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtx) return;
-    const ctx = new AudioCtx();
+    const ctx = new AudioCtx({ latencyHint: 'interactive' });
     this.ctx = ctx;
 
     const isLowEnd = detectLowEndHardware();
@@ -275,21 +281,28 @@ class FerrolineSynthEngine {
 
     this.noiseBuffer = this.buildNoiseBuffer(ctx, isLowEnd ? 1.5 : 2.2);
     // Single compact smooth stereo impulse (cuts convolution CPU in half on low-end devices)
-    this.impulseBuffer = this.buildUnifiedImpulse(ctx, isLowEnd ? 0.72 : 0.95);
+    this.impulseBuffer = this.buildUnifiedImpulse(ctx, isLowEnd ? 0.72 : 1.05);
 
     this.globalFilter = ctx.createBiquadFilter();
     this.globalFilter.type = 'lowpass';
-    this.globalFilter.frequency.value = 14000;
+    this.globalFilter.frequency.value = 9500;
+    this.globalFilter.Q.value = 1.0;
 
     // Dedicated warm low-pass filter for Sacred Counter & Chakra voices (zero grit)
     this.pureFilter = ctx.createBiquadFilter();
     this.pureFilter.type = 'lowpass';
-    this.pureFilter.frequency.value = 6200;
-    this.pureFilter.Q.value = 0.8;
+    this.pureFilter.frequency.value = 6500;
+    this.pureFilter.Q.value = 0.75;
+
+    // Sub-sonic DC blocker keeps laptop/headphone speakers clean and prevents limiter pumping
+    this.dcBlocker = ctx.createBiquadFilter();
+    this.dcBlocker.type = 'highpass';
+    this.dcBlocker.frequency.value = 32;
+    this.dcBlocker.Q.value = 0.707;
 
     this.driveShaper = ctx.createWaveShaper();
-    this.driveShaper.curve = this.getCachedWavefoldCurve(0.65);
-    this.driveShaper.oversample = 'none';
+    this.driveShaper.curve = this.getCachedWavefoldCurve(this.params.filth);
+    this.driveShaper.oversample = isLowEnd ? 'none' : '2x';
 
     // Parallel delay (strictly silent when Feedback knob <= 8% to avoid unwanted arpeggio echoes)
     this.delayNode = ctx.createDelay(1.0);
@@ -305,19 +318,20 @@ class FerrolineSynthEngine {
     this.convolver = ctx.createConvolver();
     this.convolver.buffer = this.impulseBuffer;
     this.reverbWet = ctx.createGain();
-    this.reverbWet.gain.value = 0.16;
+    this.reverbWet.gain.value = 0.11;
     this.pureReverbSend = ctx.createGain();
-    this.pureReverbSend.gain.value = 0.22;
+    this.pureReverbSend.gain.value = 0.18;
 
     this.masterGain = ctx.createGain();
-    this.masterGain.gain.value = this.params.masterVol * 0.55;
+    this.masterGain.gain.value = this.params.masterVol * 0.56;
 
+    // Smooth transparent bus compressor / peak guard for polyphonic MPK Mini Mk3 chords
     this.compressor = ctx.createDynamicsCompressor();
-    this.compressor.threshold.value = -12;
-    this.compressor.knee.value = 18;
-    this.compressor.ratio.value = 6;
-    this.compressor.attack.value = 0.004;
-    this.compressor.release.value = 0.12;
+    this.compressor.threshold.value = -14;
+    this.compressor.knee.value = 24;
+    this.compressor.ratio.value = 4.5;
+    this.compressor.attack.value = 0.008;
+    this.compressor.release.value = 0.16;
 
     this.analyser = ctx.createAnalyser();
     this.analyser.fftSize = 256;
@@ -325,7 +339,7 @@ class FerrolineSynthEngine {
     this.timeData = new Uint8Array(new ArrayBuffer(this.analyser.fftSize));
     this.freqData = new Uint8Array(new ArrayBuffer(this.analyser.frequencyBinCount));
 
-    // Main chain: Voices -> driveShaper -> globalFilter -> masterGain -> compressor -> analyser -> out
+    // Main chain: Voices -> driveShaper -> globalFilter -> masterGain -> dcBlocker -> compressor -> analyser -> out
     this.driveShaper.connect(this.globalFilter);
     this.globalFilter.connect(this.masterGain);
 
@@ -348,7 +362,8 @@ class FerrolineSynthEngine {
     this.pureFilter.connect(this.pureDelaySend);
     this.pureDelaySend.connect(this.delayNode);
 
-    this.masterGain.connect(this.compressor);
+    this.masterGain.connect(this.dcBlocker);
+    this.dcBlocker.connect(this.compressor);
     this.compressor.connect(this.analyser);
     this.analyser.connect(ctx.destination);
 
@@ -410,22 +425,22 @@ class FerrolineSynthEngine {
     const now = this.ctx.currentTime;
     const { params } = applyJoystickMod(this.params, this.joyX, this.joyY, this.pureMode);
 
-    const outGain = this.isMuted ? 0 : params.masterVol * 0.58;
-    this.masterGain.gain.setTargetAtTime(outGain, now, 0.03);
+    const outGain = this.isMuted ? 0 : params.masterVol * 0.62;
+    this.masterGain.gain.setTargetAtTime(outGain, now, 0.025);
 
-    // Industrial filter opens dramatically with chaos/reso; narrows gracefully when calm
-    const baseFreq = 260 + Math.pow(params.reso, 1.8) * 12500 + params.chaos * 2400;
-    this.globalFilter.frequency.setTargetAtTime(Math.min(18000, Math.max(180, baseFreq)), now, 0.04);
-    this.globalFilter.Q.setTargetAtTime(0.6 + params.screamQ * 10, now, 0.04);
+    // Industrial filter stays musical (no ear-splitting whistling Q peaks)
+    const baseFreq = 320 + Math.pow(params.reso, 1.65) * 9800 + params.chaos * 1600;
+    this.globalFilter.frequency.setTargetAtTime(Math.min(12500, Math.max(220, baseFreq)), now, 0.04);
+    this.globalFilter.Q.setTargetAtTime(0.7 + params.screamQ * 3.4, now, 0.04);
 
     // Pure Sacred / Chakra warm low-pass filter controlled smoothly by K5 Tone & Joystick Y
     if (this.pureFilter) {
-      const pureCutoff = 420 + Math.pow(params.reso, 1.55) * 10800 + params.chaos * 1400;
-      this.pureFilter.frequency.setTargetAtTime(Math.min(13500, Math.max(360, pureCutoff)), now, 0.045);
-      this.pureFilter.Q.setTargetAtTime(0.65 + params.screamQ * 2.2, now, 0.045);
+      const pureCutoff = 480 + Math.pow(params.reso, 1.45) * 8600 + params.chaos * 1100;
+      this.pureFilter.frequency.setTargetAtTime(Math.min(11000, Math.max(420, pureCutoff)), now, 0.045);
+      this.pureFilter.Q.setTargetAtTime(0.65 + params.screamQ * 1.4, now, 0.045);
     }
 
-    // Only swap wavefold curve when quantized filth bucket changes (zero alloc churn on drag)
+    // Only swap saturation curve when quantized filth bucket changes (zero alloc churn on drag)
     const filthBucket = Math.round(clamp01(params.filth) * 20);
     if (filthBucket !== this.lastFilthBucket) {
       this.lastFilthBucket = filthBucket;
@@ -434,20 +449,20 @@ class FerrolineSynthEngine {
 
     // Gate delay cleanly to 0 when feedback <= 0.08 so normal playing stays crisp & dry
     const delayAmt = params.feedback <= 0.08 ? 0 : clamp01((params.feedback - 0.08) / 0.92);
-    this.delayNode.delayTime.setTargetAtTime(0.11 + params.flutter * 0.28, now, 0.06);
+    this.delayNode.delayTime.setTargetAtTime(0.14 + params.flutter * 0.22, now, 0.06);
     this.delayFeedback.gain.setTargetAtTime(
-      Math.min(this.pureMode ? 0.45 : 0.68, delayAmt * (this.pureMode ? 0.42 : 0.62)),
+      Math.min(this.pureMode ? 0.4 : 0.52, delayAmt * (this.pureMode ? 0.38 : 0.48)),
       now,
       0.05
     );
-    this.delayWet.gain.setTargetAtTime(delayAmt * 0.26, now, 0.05);
+    this.delayWet.gain.setTargetAtTime(delayAmt * 0.22, now, 0.05);
     if (this.pureDelaySend) {
-      this.pureDelaySend.gain.setTargetAtTime(delayAmt * 0.22, now, 0.05);
+      this.pureDelaySend.gain.setTargetAtTime(delayAmt * 0.18, now, 0.05);
     }
 
-    this.reverbWet.gain.setTargetAtTime(0.06 + params.decay * 0.26, now, 0.05);
+    this.reverbWet.gain.setTargetAtTime(0.05 + params.decay * 0.18, now, 0.05);
     if (this.pureReverbSend) {
-      this.pureReverbSend.gain.setTargetAtTime(0.14 + params.decay * 0.48, now, 0.05);
+      this.pureReverbSend.gain.setTargetAtTime(0.12 + params.decay * 0.28, now, 0.05);
     }
 
     if (this.droneGain && this.droneFilter && this.droneOsc && this.droneNoiseGain) {
@@ -522,9 +537,16 @@ class FerrolineSynthEngine {
     const vGain = ctx.createGain();
     vGain.gain.setValueAtTime(0.0001, now);
     vGain.gain.linearRampToValueAtTime(
-      (pure ? 0.28 : 0.32) * velGain,
+      (pure ? 0.26 : 0.24) * Math.max(0.15, velGain),
       now + attackSec
     );
+
+    // Separate modulation gain node BEFORE vGain envelope so tremolo/stutter LFOs
+    // NEVER inject negative gain flips or buzzing into silent/releasing envelopes!
+    const modBus = ctx.createGain();
+    modBus.gain.value = 1.0;
+    modBus.connect(vGain);
+
     // Pure Chakra & Sacred voices route through dedicated warm low-pass filter + silky sanctuary reverb
     if (pure && this.pureFilter) {
       vGain.connect(this.pureFilter);
@@ -534,18 +556,18 @@ class FerrolineSynthEngine {
       vGain.connect(this.driveShaper);
     }
 
-    const nodes: AudioNode[] = [vGain];
+    const nodes: AudioNode[] = [modBus, vGain];
     const stoppable: Array<OscillatorNode | AudioBufferSourceNode> = [];
 
     const addOsc = (type: OscillatorType, freq: number, gainAmt: number, detune = 0) => {
       const osc = ctx.createOscillator();
       const g = ctx.createGain();
       osc.type = type;
-      osc.frequency.setValueAtTime(Math.max(18, Math.min(14000, freq)), now);
+      osc.frequency.setValueAtTime(Math.max(18, Math.min(12000, freq)), now);
       osc.detune.setValueAtTime(detune, now);
       g.gain.setValueAtTime(gainAmt, now);
       osc.connect(g);
-      g.connect(vGain);
+      g.connect(modBus);
       osc.start(now);
       stoppable.push(osc);
       nodes.push(osc, g);
@@ -574,7 +596,7 @@ class FerrolineSynthEngine {
 
       src.connect(filter);
       filter.connect(g);
-      g.connect(vGain);
+      g.connect(modBus);
       src.start(now, Math.random() * 1.5);
       stoppable.push(src);
       nodes.push(src, filter, g);
@@ -595,16 +617,16 @@ class FerrolineSynthEngine {
       const g = ctx.createGain();
 
       carrier.type = carrierType;
-      carrier.frequency.setValueAtTime(Math.max(20, Math.min(12000, carrierFreq)), now);
+      carrier.frequency.setValueAtTime(Math.max(20, Math.min(10000, carrierFreq)), now);
       mod.type = modType;
-      mod.frequency.setValueAtTime(Math.max(0.5, Math.min(9000, modFreq)), now);
-      modGain.gain.setValueAtTime(modDepth, now);
+      mod.frequency.setValueAtTime(Math.max(0.5, Math.min(7000, modFreq)), now);
+      modGain.gain.setValueAtTime(Math.min(modDepth, carrierFreq * 2.5), now);
       g.gain.setValueAtTime(gainAmt, now);
 
       mod.connect(modGain);
       modGain.connect(carrier.frequency);
       carrier.connect(g);
-      g.connect(vGain);
+      g.connect(modBus);
 
       carrier.start(now);
       mod.start(now);
@@ -643,24 +665,24 @@ class FerrolineSynthEngine {
           g.gain.exponentialRampToValueAtTime(0.0001, now + delaySec + Math.max(0.18, tailSec * decayMul));
         }
         osc.connect(g);
-        g.connect(vGain);
+        g.connect(modBus);
         osc.start(now + delaySec);
         stoppable.push(osc);
         nodes.push(osc, g);
         return { osc, g };
       };
 
-      // Subtle meditative breath shimmer (slowed & softened so tones never sound choppy or arpeggiated)
-      const attachPurePulse = (target: AudioParam, depth: number, rateHz: number) => {
-        const safeDepth = Math.min(0.038, depth * 0.45);
-        if (safeDepth <= 0.004) return;
+      // Subtle meditative breath shimmer routed cleanly through modBus (never leaks into release!)
+      const attachPurePulse = (_target: AudioParam, depth: number, rateHz: number) => {
+        const safeDepth = Math.min(0.16, depth * 1.6);
+        if (safeDepth <= 0.01) return;
         const lfo = ctx.createOscillator();
         const lfoG = ctx.createGain();
         lfo.type = 'sine';
-        lfo.frequency.value = Math.max(0.25, Math.min(1.6, rateHz * 0.25));
+        lfo.frequency.value = Math.max(0.25, Math.min(1.8, rateHz * 0.25));
         lfoG.gain.value = safeDepth;
         lfo.connect(lfoG);
-        lfoG.connect(target);
+        lfoG.connect(modBus.gain);
         lfo.start(now);
         stoppable.push(lfo);
         nodes.push(lfo, lfoG);
@@ -760,20 +782,20 @@ class FerrolineSynthEngine {
         }
       }
     } else {
-      // Optional transformer sub-hum layer scaled by knob K7
-      if (p.hum > 0.15) {
-        addOsc('sine', 50 * (p.chaos > 0.6 ? 1.2 : 1), p.hum * 0.2);
-        addOsc('triangle', 100, p.hum * 0.08);
+      // Subtle transformer hum only when K7 Hum is raised above 0.22
+      if (p.hum > 0.22) {
+        addOsc('sine', 50 * (p.chaos > 0.65 ? 1.2 : 1), (p.hum - 0.2) * 0.14);
+        addOsc('triangle', 100, (p.hum - 0.2) * 0.05);
       }
 
-      // Optional diesel/compressor sub-mass scaled by Bank 2 subMass
-      if (p.subMass > 0.2) {
-        addOsc('sine', Math.max(28, baseFreq * 0.5), p.subMass * 0.28);
+      // Warm musical sub-octave weight scaled by Bank 2 subMass
+      if (p.subMass > 0.22) {
+        addOsc('sine', Math.max(32, baseFreq * 0.5), p.subMass * 0.22);
       }
 
-      // Optional steam/hiss bed scaled by valveHiss
-      if (p.valveHiss > 0.18) {
-        addNoise('highpass', 1800 + p.reso * 4200, 1.2, p.valveHiss * 0.14, 0.7 + p.tapeTear);
+      // Controlled steam/air bed scaled by valveHiss
+      if (p.valveHiss > 0.22) {
+        addNoise('bandpass', 1800 + p.reso * 3200, 1.4, (p.valveHiss - 0.18) * 0.09, 0.7 + p.tapeTear * 0.5);
       }
 
       // Distinctive synthesis recipe per bizarre sound profile
@@ -972,17 +994,18 @@ class FerrolineSynthEngine {
 
     }
 
-    // Only apply square-wave stutter when user deliberately pushes Misfire very high
-    if (!pure && p.misfire > 0.82 && profileId !== 'v24-tractor' && profileId !== 'megawatt-arc') {
+    // Smooth stutter modulated via modBus so release envelopes stay 100% click-free
+    if (!pure && p.misfire > 0.72 && profileId !== 'v24-tractor' && profileId !== 'megawatt-arc') {
       const stutter = ctx.createOscillator();
       const sGain = ctx.createGain();
-      stutter.type = 'square';
-      stutter.frequency.value = 6 + p.misfire * 14;
-      sGain.gain.value = 0.09;
+      stutter.type = 'triangle';
+      stutter.frequency.value = 5 + p.misfire * 10;
+      sGain.gain.value = 0.22;
       stutter.connect(sGain);
-      sGain.connect(vGain.gain);
+      sGain.connect(modBus.gain);
       stutter.start(now);
       stoppable.push(stutter);
+      nodes.push(stutter, sGain);
     }
 
     let released = false;
@@ -997,10 +1020,18 @@ class FerrolineSynthEngine {
         oneShotTimerId = null;
       }
       const t = ctx.currentTime;
-      const releaseTime = immediate ? 0.035 : Math.max(0.08, p.decay * 0.55);
-      vGain.gain.cancelScheduledValues(t);
-      vGain.gain.setValueAtTime(Math.max(0.0001, vGain.gain.value), t);
-      vGain.gain.exponentialRampToValueAtTime(0.0001, t + releaseTime);
+      const releaseTime = immediate ? 0.045 : Math.max(0.09, p.decay * 0.55);
+      try {
+        if (typeof vGain.gain.cancelAndHoldAtTime === 'function') {
+          vGain.gain.cancelAndHoldAtTime(t);
+        } else {
+          vGain.gain.cancelScheduledValues(t);
+          vGain.gain.setValueAtTime(Math.max(0.0001, vGain.gain.value), t);
+        }
+        vGain.gain.setTargetAtTime(0.0001, t, releaseTime / 4.2);
+      } catch {
+        // safe fallback for closed contexts
+      }
       if (cleanupTimerId !== null) {
         window.clearTimeout(cleanupTimerId);
       }
@@ -1045,35 +1076,19 @@ class FerrolineSynthEngine {
   private buildNoiseBuffer(ctx: AudioContext, durationSec: number): AudioBuffer {
     const length = Math.floor(ctx.sampleRate * durationSec);
     const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-    let last = 0;
-    for (let i = 0; i < length; i += 1) {
-      const white = Math.random() * 2 - 1;
-      // Blend crisp static with occasional tape crackle spikes
-      const crackle = Math.random() > 0.996 ? (Math.random() * 2 - 1) * 2.2 : 0;
-      last = (last + 0.08 * white) / 1.08;
-      data[i] = Math.max(-1, Math.min(1, white * 0.65 + last * 0.35 + crackle));
-    }
+    buffer.getChannelData(0).set(generateSmoothNoise(length));
     return buffer;
   }
 
   /**
-   * Compact warm low-pass smoothed stereo hall impulse shared across both
-   * industrial and pure voices to minimize convolution CPU overhead.
+   * Compact warm low-pass smoothed, RMS-normalized stereo hall impulse shared
+   * across both industrial and pure voices.
    */
   private buildUnifiedImpulse(ctx: AudioContext, durationSec: number): AudioBuffer {
     const length = Math.floor(ctx.sampleRate * durationSec);
     const buffer = ctx.createBuffer(2, length, ctx.sampleRate);
     for (let ch = 0; ch < 2; ch += 1) {
-      const data = buffer.getChannelData(ch);
-      let lp = 0;
-      for (let i = 0; i < length; i += 1) {
-        const t = i / length;
-        const env = Math.min(1, t * 28) * Math.pow(1 - t, 2.8);
-        const sample = (Math.random() * 2 - 1) * env;
-        lp = lp * 0.72 + sample * 0.28;
-        data[i] = lp * 1.3;
-      }
+      buffer.getChannelData(ch).set(generateNormalizedImpulseChannel(length));
     }
     return buffer;
   }
@@ -1083,18 +1098,7 @@ class FerrolineSynthEngine {
     const cached = this.wavefoldCache.get(bucket);
     if (cached) return cached;
 
-    const amount = bucket / 20;
-    const samples = 256;
-    const curve = new Float32Array(new ArrayBuffer(samples * 4));
-    const drive = 1 + amount * 14;
-    for (let i = 0; i < samples; i += 1) {
-      const x = (i * 2) / samples - 1;
-      if (amount < 0.15) {
-        curve[i] = Math.tanh(x * (1 + amount * 2));
-      } else {
-        curve[i] = Math.tanh(Math.sin(x * drive) * (0.75 + amount * 0.6) + x * 0.5);
-      }
-    }
+    const curve = buildSaturationCurve(bucket / 20, 512);
     this.wavefoldCache.set(bucket, curve);
     return curve;
   }

@@ -25,6 +25,9 @@ export interface QualityBudget {
   physicsSubsteps: number;
   verletCols: number;
   verletRows: number;
+  threePoints: number;
+  threeStarCount: number;
+  threeTerrainSegs: number;
   glowEnabled: boolean;
 }
 
@@ -46,6 +49,9 @@ export const QUALITY_BUDGETS: Record<QualityTier, QualityBudget> = {
     physicsSubsteps: 1,
     verletCols: 16,
     verletRows: 5,
+    threePoints: 1600,
+    threeStarCount: 160,
+    threeTerrainSegs: 40,
     glowEnabled: false,
   },
   medium: {
@@ -63,6 +69,9 @@ export const QUALITY_BUDGETS: Record<QualityTier, QualityBudget> = {
     physicsSubsteps: 2,
     verletCols: 24,
     verletRows: 7,
+    threePoints: 3800,
+    threeStarCount: 320,
+    threeTerrainSegs: 64,
     glowEnabled: true,
   },
   high: {
@@ -80,6 +89,9 @@ export const QUALITY_BUDGETS: Record<QualityTier, QualityBudget> = {
     physicsSubsteps: 3,
     verletCols: 34,
     verletRows: 9,
+    threePoints: 7200,
+    threeStarCount: 520,
+    threeTerrainSegs: 96,
     glowEnabled: true,
   },
   ultra: {
@@ -97,6 +109,9 @@ export const QUALITY_BUDGETS: Record<QualityTier, QualityBudget> = {
     physicsSubsteps: 4,
     verletCols: 44,
     verletRows: 11,
+    threePoints: 12000,
+    threeStarCount: 800,
+    threeTerrainSegs: 128,
     glowEnabled: true,
   },
 };

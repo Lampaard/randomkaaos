@@ -17,6 +17,9 @@ export type SoundProfileId =
   | 'random-chaos';
 
 export type VisualMode =
+  | 'three-prism'
+  | 'three-nebula'
+  | 'three-terrain'
   | 'galaxy-nbody'
   | 'voronoi-mesh'
   | 'rigid-body'
@@ -105,21 +108,21 @@ export interface EmotionPreset {
 }
 
 export const DEFAULT_PARAMS: SynthParams = {
-  chaos: 0.84,
-  filth: 0.72,
-  flutter: 0.44,
-  misfire: 0.28,
-  reso: 0.62,
-  clang: 0.72,
-  hum: 0.42,
-  decay: 0.48,
-  driftSpeed: 0.36,
-  tapeTear: 0.68,
-  feedback: 0.06,
-  baudCrush: 0.4,
-  subMass: 0.62,
-  screamQ: 0.64,
-  valveHiss: 0.42,
+  chaos: 0.34,
+  filth: 0.24,
+  flutter: 0.14,
+  misfire: 0.08,
+  reso: 0.66,
+  clang: 0.38,
+  hum: 0.14,
+  decay: 0.44,
+  driftSpeed: 0.28,
+  tapeTear: 0.18,
+  feedback: 0.04,
+  baudCrush: 0.14,
+  subMass: 0.42,
+  screamQ: 0.2,
+  valveHiss: 0.08,
   masterVol: 0.72,
 };
 
@@ -153,7 +156,7 @@ export const SOUND_PROFILES: SoundProfile[] = [
     category: 'Vocal Anomaly',
     description: 'Detuned formant shriek collapsing through choked throat noise and metallic overdrive.',
     accentHex: '#E52521',
-    defaultParams: { filth: 0.86, flutter: 0.58, clang: 0.82, screamQ: 0.88, decay: 0.72 },
+    defaultParams: { filth: 0.42, flutter: 0.34, clang: 0.56, screamQ: 0.42, decay: 0.58, feedback: 0.04 },
   },
   {
     id: 'vhs-scratch',
@@ -164,7 +167,7 @@ export const SOUND_PROFILES: SoundProfile[] = [
     category: 'Magnetic Tape',
     description: 'Tracking-head static tears, crinkled Mylar clicks, and warped 59.94Hz flutter.',
     accentHex: '#F97316',
-    defaultParams: { flutter: 0.92, tapeTear: 0.94, baudCrush: 0.68, valveHiss: 0.76 },
+    defaultParams: { flutter: 0.56, tapeTear: 0.54, baudCrush: 0.38, valveHiss: 0.32, feedback: 0.04 },
   },
   {
     id: 'industrial-phone',
@@ -175,7 +178,7 @@ export const SOUND_PROFILES: SoundProfile[] = [
     category: 'Telecom',
     description: 'Band-limited DTMF dissonances, carbon-mic crunch, rotary clicks, and 60Hz line buzz.',
     accentHex: '#EAB308',
-    defaultParams: { hum: 0.82, baudCrush: 0.72, reso: 0.56, screamQ: 0.75 },
+    defaultParams: { hum: 0.28, baudCrush: 0.42, reso: 0.58, screamQ: 0.36, feedback: 0.02 },
   },
   {
     id: 'megawatt-arc',
@@ -186,7 +189,7 @@ export const SOUND_PROFILES: SoundProfile[] = [
     category: 'High Voltage',
     description: 'Transformer hum violently clipped into sputtering high-voltage corona plasma arcs.',
     accentHex: '#F43F5E',
-    defaultParams: { hum: 0.94, filth: 0.96, clang: 0.65, chaos: 0.92 },
+    defaultParams: { hum: 0.34, filth: 0.52, clang: 0.48, chaos: 0.68, feedback: 0.04 },
   },
   {
     id: 'v24-tractor',
@@ -197,7 +200,7 @@ export const SOUND_PROFILES: SoundProfile[] = [
     category: 'Diesel Engine',
     description: 'Twenty-four cylinders misfiring asymmetrically with piston knocks and exhaust bark.',
     accentHex: '#DC2626',
-    defaultParams: { misfire: 0.93, subMass: 0.92, filth: 0.78, decay: 0.64 },
+    defaultParams: { misfire: 0.54, subMass: 0.66, filth: 0.44, decay: 0.52, feedback: 0.02 },
   },
   {
     id: 'mitsubishi-steel',
@@ -208,7 +211,7 @@ export const SOUND_PROFILES: SoundProfile[] = [
     category: 'Heavy Factory',
     description: 'Cavernous Mitsubishi rolling-mill clangor, molten steam vents, and iron slab reverb.',
     accentHex: '#FB923C',
-    defaultParams: { clang: 0.95, feedback: 0.82, valveHiss: 0.74, decay: 0.86 },
+    defaultParams: { clang: 0.62, feedback: 0.14, valveHiss: 0.24, decay: 0.64, filth: 0.28 },
   },
   {
     id: 'air-cooler',
@@ -219,7 +222,7 @@ export const SOUND_PROFILES: SoundProfile[] = [
     category: 'HVAC Turbine',
     description: 'Stuttering industrial fan blades slicing duct whistle and rattling sheet-metal louvers.',
     accentHex: '#38BDF8',
-    defaultParams: { valveHiss: 0.88, misfire: 0.42, flutter: 0.48, hum: 0.64 },
+    defaultParams: { valveHiss: 0.38, misfire: 0.24, flutter: 0.28, hum: 0.24, feedback: 0.02 },
   },
   {
     id: 'refrigerator',
@@ -230,7 +233,7 @@ export const SOUND_PROFILES: SoundProfile[] = [
     category: 'Compressor',
     description: 'Thermal relay snap, 120Hz chassis shudder, and bubbling refrigerant coil resonance.',
     accentHex: '#60A5FA',
-    defaultParams: { hum: 0.86, subMass: 0.74, flutter: 0.36, decay: 0.82 },
+    defaultParams: { hum: 0.32, subMass: 0.54, flutter: 0.22, decay: 0.62, feedback: 0.02 },
   },
   {
     id: 'arc-weld',
@@ -241,7 +244,7 @@ export const SOUND_PROFILES: SoundProfile[] = [
     category: 'High Voltage',
     description: 'Seismic frying crackle spikes modulated by blinding FM glare transients.',
     accentHex: '#F97316',
-    defaultParams: { filth: 0.98, tapeTear: 0.88, clang: 0.9, decay: 0.34 },
+    defaultParams: { filth: 0.54, tapeTear: 0.48, clang: 0.56, decay: 0.34, feedback: 0.02 },
   },
   {
     id: 'dialup-ghost',
@@ -252,7 +255,7 @@ export const SOUND_PROFILES: SoundProfile[] = [
     category: 'Telecom',
     description: 'Failing handshake frequency leaps tangled in carrier-loss hiss and phase screams.',
     accentHex: '#A78BFA',
-    defaultParams: { baudCrush: 0.92, clang: 0.86, misfire: 0.68, screamQ: 0.82 },
+    defaultParams: { baudCrush: 0.52, clang: 0.54, misfire: 0.36, screamQ: 0.4, feedback: 0.04 },
   },
   {
     id: 'hydraulic-press',
@@ -263,7 +266,7 @@ export const SOUND_PROFILES: SoundProfile[] = [
     category: 'Heavy Factory',
     description: 'Descending sub-sonic structural groan ending in valve scream and crushed steel pop.',
     accentHex: '#EF4444',
-    defaultParams: { subMass: 0.96, filth: 0.82, valveHiss: 0.8, decay: 0.78 },
+    defaultParams: { subMass: 0.72, filth: 0.46, valveHiss: 0.3, decay: 0.6, feedback: 0.02 },
   },
   {
     id: 'elevator-cable',
@@ -274,7 +277,7 @@ export const SOUND_PROFILES: SoundProfile[] = [
     category: 'Metal Tension',
     description: 'Bowed steel wire harmonics bending wildly before sudden tension release.',
     accentHex: '#94A3B8',
-    defaultParams: { clang: 0.88, flutter: 0.74, feedback: 0.78, decay: 0.9 },
+    defaultParams: { clang: 0.58, flutter: 0.42, feedback: 0.16, decay: 0.68, filth: 0.24 },
   },
   {
     id: 'fax-scream',
@@ -285,7 +288,7 @@ export const SOUND_PROFILES: SoundProfile[] = [
     category: 'Telecom',
     description: 'Shrill FSK data chirps colliding with stepper-motor paper feed grind.',
     accentHex: '#FACC15',
-    defaultParams: { screamQ: 0.91, misfire: 0.75, baudCrush: 0.84, decay: 0.42 },
+    defaultParams: { screamQ: 0.42, misfire: 0.38, baudCrush: 0.46, decay: 0.4, feedback: 0.02 },
   },
   {
     id: 'turbine-stall',
@@ -296,7 +299,7 @@ export const SOUND_PROFILES: SoundProfile[] = [
     category: 'HVAC Turbine',
     description: 'Jet compressor surge cavitation pops and sagging Doppler whine into stillness.',
     accentHex: '#22D3EE',
-    defaultParams: { flutter: 0.85, valveHiss: 0.84, subMass: 0.7, decay: 0.88 },
+    defaultParams: { flutter: 0.46, valveHiss: 0.36, subMass: 0.52, decay: 0.64, feedback: 0.04 },
   },
   {
     id: 'broken-siren',
@@ -307,7 +310,7 @@ export const SOUND_PROFILES: SoundProfile[] = [
     category: 'Warning Horn',
     description: 'Voltage-starved air-raid horn wobbling through cracked iron speaker cone.',
     accentHex: '#E11D48',
-    defaultParams: { flutter: 0.9, filth: 0.84, screamQ: 0.76, decay: 0.85 },
+    defaultParams: { flutter: 0.48, filth: 0.42, screamQ: 0.34, decay: 0.6, feedback: 0.06 },
   },
   {
     id: 'random-chaos',
@@ -318,7 +321,7 @@ export const SOUND_PROFILES: SoundProfile[] = [
     category: 'Generative',
     description: 'Mutates engine architecture, harmonic ratios, and stutter timing every single trigger.',
     accentHex: '#E52521',
-    defaultParams: { chaos: 1.0, filth: 0.92, flutter: 0.88, misfire: 0.84, clang: 0.9 },
+    defaultParams: { chaos: 0.88, filth: 0.48, flutter: 0.38, misfire: 0.32, clang: 0.58, feedback: 0.06 },
   },
 ];
 
@@ -377,9 +380,12 @@ export const VISUAL_MODES: Array<{
   id: VisualMode;
   label: string;
   description: string;
-  group?: 'engine' | 'stage';
+  group?: 'three' | 'engine' | 'stage';
   inspiredBy?: string;
 }> = [
+  { id: 'three-prism', label: '3D Prism', description: 'Faceted merkaba core, gimbal rings & note-locked crystals', group: 'three', inspiredBy: 'Three.js' },
+  { id: 'three-nebula', label: '3D Nebula', description: 'GPU spiral galaxy vortex with thousands of glowing stars', group: 'three', inspiredBy: 'WebGL GLSL' },
+  { id: 'three-terrain', label: '3D Wave', description: 'Audio-reactive harmonic landscape & orbiting reactor sun', group: 'three', inspiredBy: 'WebGL Shader' },
   { id: 'galaxy-nbody', label: 'Galaxy N-Body', description: 'Barnes-Hut quadtree gravity & note-locked black holes', group: 'engine', inspiredBy: 'Galaxy-Engine' },
   { id: 'voronoi-mesh', label: 'Voronoi Mesh', description: 'Delaunay triangulation & dual crystal Voronoi cells', group: 'engine', inspiredBy: 'CGAL' },
   { id: 'rigid-body', label: 'Rigid Body', description: 'Spatial-hash impulse solver, polyhedra & impact sparks', group: 'engine', inspiredBy: 'JoltPhysics' },
@@ -539,21 +545,21 @@ export function generateRandomChaosParams(
 ): SynthParams {
   const r = (min: number, max: number) => min + rng() * (max - min);
   return {
-    chaos: r(0.76, 1.0),
-    filth: r(0.52, 0.94),
-    flutter: r(0.24, 0.72),
-    misfire: r(0.12, 0.68),
-    reso: r(0.35, 0.9),
-    clang: r(0.45, 0.95),
-    hum: r(0.22, 0.78),
-    decay: r(0.26, 0.72),
-    driftSpeed: r(0.25, 0.7),
-    tapeTear: r(0.48, 0.92),
-    feedback: r(0.0, 0.28),
-    baudCrush: r(0.24, 0.85),
-    subMass: r(0.38, 0.88),
-    screamQ: r(0.42, 0.86),
-    valveHiss: r(0.18, 0.72),
+    chaos: r(0.76, 0.94),
+    filth: r(0.28, 0.56),
+    flutter: r(0.14, 0.44),
+    misfire: r(0.06, 0.36),
+    reso: r(0.45, 0.82),
+    clang: r(0.28, 0.68),
+    hum: r(0.08, 0.28),
+    decay: r(0.28, 0.62),
+    driftSpeed: r(0.22, 0.58),
+    tapeTear: r(0.22, 0.58),
+    feedback: r(0.0, 0.16),
+    baudCrush: r(0.14, 0.48),
+    subMass: r(0.28, 0.62),
+    screamQ: r(0.16, 0.44),
+    valveHiss: r(0.04, 0.24),
     masterVol: clamp01(currentMasterVol),
   };
 }
