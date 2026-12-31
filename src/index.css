@@ -1,0 +1,296 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-chassis-void: #090b0f;
+  --color-chassis-panel: #11141a;
+  --color-chassis-deck: #161a22;
+  --color-chassis-raised: #1e232d;
+  --color-chassis-line: #282f3c;
+  --color-akai-red: #e52521;
+  --color-akai-red-dim: #9e1b18;
+  --color-calm-blue: #4f9cf9;
+  --color-calm-mist: #94a3b8;
+  --color-oled-bg: #070a0d;
+  --color-oled-ink: #d8f4ff;
+}
+
+@layer base {
+  :root {
+    --accent: #e52521;
+    --accent-soft: rgba(229, 37, 33, 0.22);
+    --accent-text: #ff5c58;
+    --mood-hue: 4;
+    color-scheme: dark;
+  }
+
+  html,
+  body {
+    background-color: #090b0f;
+    color: #eceff4;
+    font-family: var(--font-sans);
+    overflow-x: hidden;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: var(--font-display);
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+/* Tactile keybed bevels and hardware textures */
+.chassis-grain {
+  background-image:
+    radial-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 0),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.03) 0%, rgba(0, 0, 0, 0.22) 100%);
+  background-size: 20px 20px, 100% 100%;
+}
+
+.oled-scanlines {
+  background-image: repeating-linear-gradient(
+    0deg,
+    rgba(255, 255, 255, 0.03) 0px,
+    rgba(255, 255, 255, 0.03) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+}
+
+.white-key {
+  background: linear-gradient(180deg, #f1f3f6 0%, #e1e5eb 82%, #c9d0db 100%);
+  box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.12), inset 1px 0 0 rgba(255, 255, 255, 0.8);
+}
+
+.white-key-active {
+  background: linear-gradient(180deg, #ffd8d6 0%, #f5aba8 85%, #de6e6a 100%);
+  transform: translateY(2px);
+  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.22);
+}
+
+.white-key-active-calm {
+  background: linear-gradient(180deg, #dbeafe 0%, #a5c9fc 85%, #6aa4f7 100%);
+  transform: translateY(2px);
+  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.22);
+}
+
+.black-key {
+  background: linear-gradient(180deg, #272c36 0%, #14171d 70%, #0d0f14 100%);
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.55), inset 0 -3px 0 #313846, inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+.black-key-active {
+  background: linear-gradient(180deg, #e52521 0%, #a61a17 75%, #630f0d 100%);
+  transform: translateY(2px);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+}
+
+.black-key-active-calm {
+  background: linear-gradient(180deg, #4f9cf9 0%, #2563eb 75%, #1d4ed8 100%);
+  transform: translateY(2px);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+}
+
+/* Sacred Celestial Gold & Diamond Skin (Realm = 'sacred') */
+.sacred-surface {
+  background-color: #070917;
+  background-image:
+    radial-gradient(circle at 50% 0%, rgba(232, 197, 104, 0.1), transparent 52%),
+    radial-gradient(circle at 12% 85%, rgba(99, 102, 241, 0.09), transparent 45%),
+    radial-gradient(circle at 88% 85%, rgba(56, 189, 248, 0.08), transparent 45%);
+}
+
+.sacred-chassis {
+  background-color: #0e1124;
+  background-image:
+    linear-gradient(135deg, rgba(232, 197, 104, 0.06) 1px, transparent 1px),
+    linear-gradient(225deg, rgba(232, 197, 104, 0.04) 1px, transparent 1px),
+    linear-gradient(180deg, rgba(248, 227, 163, 0.05) 0%, rgba(6, 7, 18, 0.35) 100%);
+  background-size: 36px 36px, 36px 36px, 100% 100%;
+}
+
+.white-key-sacred {
+  background: linear-gradient(180deg, #fdfbf4 0%, #f1e6c9 82%, #d9c48c 100%);
+  box-shadow: inset 0 -4px 0 rgba(146, 107, 36, 0.18), inset 1px 0 0 rgba(255, 255, 255, 0.9);
+}
+
+.white-key-active-sacred {
+  background: linear-gradient(180deg, #fef3c7 0%, #f6d365 85%, #d9a036 100%);
+  transform: translateY(2px);
+  box-shadow: inset 0 -1px 0 rgba(120, 78, 12, 0.28);
+}
+
+.black-key-sacred {
+  background: linear-gradient(180deg, #2b2948 0%, #15142a 72%, #0b0a18 100%);
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.55), inset 0 -3px 0 #3f3b66, inset 0 1px 0 rgba(248, 227, 163, 0.28);
+}
+
+.black-key-active-sacred {
+  background: linear-gradient(180deg, #f3d27a 0%, #ca9632 75%, #8b6018 100%);
+  transform: translateY(2px);
+  box-shadow: 0 1px 6px rgba(243, 210, 122, 0.45);
+}
+
+/* Unified Basic Skin atmospheric backdrop (layered radial aurora + subtle studio dot matrix) */
+.app-atmosphere {
+  background-color: #080a0f;
+  background-image:
+    radial-gradient(64rem 34rem at 14% -6%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 62%),
+    radial-gradient(52rem 30rem at 88% 8%, rgba(79, 156, 249, 0.13), transparent 60%),
+    radial-gradient(48rem 26rem at 52% 108%, rgba(230, 194, 103, 0.08), transparent 64%),
+    radial-gradient(rgba(226, 232, 240, 0.055) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 28px 28px;
+}
+
+/* Shimmering metallic-accent text gradients */
+@keyframes gradient-pan {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+.text-gradient-brand {
+  background-image: linear-gradient(105deg, #f8fafc 0%, #f3d27a 32%, var(--accent) 64%, #7dd3fc 100%);
+  background-size: 220% 220%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: gradient-pan 11s ease-in-out infinite;
+}
+
+.text-gradient-title {
+  background-image: linear-gradient(96deg, #f8fafc 0%, #cbd5e1 48%, #f3d27a 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* ReactBits-inspired pointer-reactive spotlight sheen */
+.spotlight-btn {
+  --mx: 50%;
+  --my: 50%;
+  --spot-color: #e52521;
+}
+
+.spotlight-btn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  background: radial-gradient(
+    130px circle at var(--mx) var(--my),
+    color-mix(in srgb, var(--spot-color) 28%, transparent),
+    transparent 70%
+  );
+}
+
+.spotlight-btn:hover::before,
+.spotlight-btn:focus-visible::before {
+  opacity: 1;
+}
+
+/* ReactBits-inspired circular button orbit ring */
+@keyframes orbit-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.circle-orbit:hover .circle-orbit-ring,
+.circle-orbit[aria-pressed="true"] .circle-orbit-ring {
+  opacity: 0.8;
+  animation: orbit-spin 7s linear infinite;
+}
+
+/* Drop panel entrance transition (compositor-only) */
+@keyframes drop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.drop-panel-enter {
+  animation: drop-in 160ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-chaos-jitter,
+  .animate-drift,
+  .text-gradient-brand,
+  .circle-orbit-ring,
+  .drop-panel-enter {
+    animation: none !important;
+  }
+}
+
+/* Custom slim range sliders for Patch Lab */
+input[type="range"].hardware-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border-radius: 9999px;
+  background: #282f3c;
+  cursor: pointer;
+}
+
+input[type="range"].hardware-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: var(--accent);
+  border: 2px solid #090b0f;
+  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+input[type="range"].hardware-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.18);
+}
+
+input[type="range"].hardware-slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: var(--accent);
+  border: 2px solid #090b0f;
+  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Scrollbar minimalism */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #090b0f;
+}
+::-webkit-scrollbar-thumb {
+  background: #282f3c;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #3d4658;
+}
